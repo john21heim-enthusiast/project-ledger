@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Project Ledger v20.8</title>
+    <link href="https://fonts.googleapis.com/css2?family=Pyidaungsu:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root { --primary: #2563eb; --bg: #f8fafc; --text: #1e293b; --danger: #ef4444; --secondary: #64748b; }
+        body { font-family: 'Pyidaungsu', sans-serif; background: var(--bg); margin: 0; padding-bottom: 90px; color: var(--text); }
+        .header { background: #0f172a; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1001; }
+        .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 15px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+        .stat-card { text-align: center; }
+        .stat-val { font-size: 1.2em; font-weight: 800; color: var(--primary); display: block; }
+        .stat-lab { font-size: 10px; color: var(--secondary); text-transform: uppercase; }
+        .log-item { background: white; margin: 8px 12px; padding: 15px; border-radius: 12px; display: flex; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border-left: 4px solid var(--primary); }
+        .log-content { flex-grow: 1; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .log-info b { font-size: 14px; color: #334155; display: block; }
+        .log-info span { font-size: 11px; color: #94a3b8; display: block; }
+        .log-amt { text-align: right; margin-right: 12px; }
+        .status-pill { font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        .btn-del-mini { background: #fee2e2; color: #ef4444; border: none; padding: 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+        .view { display: none; padding: 12px; }
+        .view.active { display: block; }
+        .tab-header { display: flex; gap: 5px; margin-bottom: 15px; background: #f1f5f9; padding: 5px; border-radius: 12px; overflow-x: auto; }
+        .step-tab { flex: 1; text-align: center; padding: 10px 8px; font-size: 11px; border-radius: 8px; cursor: pointer; color: var(--secondary); min-width: 75px; }
+        .step-tab.active { background: white; color: var(--primary); font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .step-content { display: none; }
+        .step-content.active { display: block; }
+        .card { background: white; padding: 18px; border-radius: 16px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .table-input { width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; font-size: 14px; margin-bottom: 8px; }
+        #map { height: 280px; width: 100%; border-radius: 12px; z-index: 1; }
+        .summary-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+        .grand-total-box { margin-top: 15px; padding: 15px; background: var(--primary); color: white; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: white; display: flex; border-top: 1px solid #e2e8f0; height: 70px; z-index: 1000; }
+        .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; color: #94a3b8; border: none; background: none; }
+        .nav-item.active { color: var(--primary); font-weight: 700; }
+        .btn-action { background: var(--primary); color: white; width: 100%; border: none; padding: 16px; border-radius: 14px; font-weight: bold; margin-top: 10px; cursor:pointer; }
+        .btn-sec { background: #f1f5f9; color: var(--secondary); padding: 10px; border: none; border-radius: 10px; font-size: 12px; cursor: pointer; width: 100%; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 11px; color: #94a3b8; padding: 8px; border-bottom: 1px solid #f1f5f9; }
+        .row-sum { text-align: right; font-weight: bold; font-size: 11px; padding: 8px; }
+        .gallery { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+        .g-img { width: 45px; height: 45px; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <span style="font-weight: 700;">PROJECT LEDGER v20.8</span>
+        <div id="status-text" style="font-size: 10px; opacity: 0.8;">Online</div>
+    </div>
+
+    <div id="view-dash" class="view active">
+        <div class="dash-grid">
+            <div class="stat-card" style="grid-column: span 2; padding-bottom: 10px;">
+                <span class="stat-lab">Total Outstanding</span>
+                <span class="stat-val" id="d-t" style="font-size: 1.6em;">0 K</span>
+            </div>
+            <div class="stat-card" style="border-right: 1px solid #f1f5f9;"><span class="stat-lab">Principal</span><span class="stat-val" id="d-p">0</span></div>
+            <div class="stat-card"><span class="stat-lab">Interest</span><span class="stat-val" id="d-i" style="color:var(--danger);">0</span></div>
+        </div>
+        <div id="dash-list" style="margin-top:10px;"></div>
+    </div>
+
+    <div id="view-new" class="view">
+        <input type="hidden" id="edit-id" value="">
+        <div class="tab-header">
+            <div class="step-tab active" onclick="switchStep(1)">Map</div>
+            <div class="step-tab" onclick="switchStep(2)">Materials</div>
+            <div class="step-tab" onclick="switchStep(3)">Labour</div>
+            <div class="step-tab" onclick="switchStep(4)">Date</div>
+            <div class="step-tab" onclick="switchStep(5)">Summary</div>
+        </div>
+
+        <div id="step-1" class="step-content active">
+            <div style="display:flex; gap:5px; margin-bottom:10px;"><input type="text" id="map-q" class="table-input" style="margin:0" placeholder="Search site..."><button onclick="searchLoc()" style="padding:0 15px; background:var(--primary); color:white; border:none; border-radius:8px;">Go</button></div>
+            <div id="map"></div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr auto; gap:5px; margin-top:10px;"><input type="text" id="i-lat" class="table-input" placeholder="Lat" readonly><input type="text" id="i-lng" class="table-input" placeholder="Lng" readonly><button onclick="getGPS()" style="background:#0f172a; color:white; border:none; border-radius:8px; padding:0 10px;">GPS</button></div>
+            <input type="text" id="i-loc-name" placeholder="Site Name" class="table-input">
+        </div>
+
+        <div id="step-2" class="step-content">
+            <button onclick="addRow('mat-table')" class="btn-action" style="background:#f1f5f9; color:var(--primary); padding:10px; margin-bottom:10px;">+ Add Material</button>
+            <div class="card">
+                <table><thead><tr><th style="width:40%">Item</th><th>Qty</th><th>Rate</th><th style="text-align:right">Sum</th></tr></thead><tbody id="mat-table"></tbody></table>
+                <div class="gallery" id="mat-gal"></div>
+                <input type="file" id="f-mat" multiple hidden onchange="handleImgs(this, 'mat-gal', 'mat')">
+                <button onclick="document.getElementById('f-mat').click()" style="width:100%; border:1px dashed #cbd5e1; background:none; padding:10px; border-radius:10px; color:#64748b; font-size:11px; margin-top:10px;">📷 Upload Receipts</button>
+            </div>
+        </div>
+
+        <div id="step-3" class="step-content">
+            <button onclick="addRow('lab-table')" class="btn-action" style="background:#f1f5f9; color:var(--primary); padding:10px; margin-bottom:10px;">+ Add Labour</button>
+            <div class="card">
+                <table><thead><tr><th style="width:30%">Work</th><th>Trade</th><th>Qty</th><th>Rate</th><th style="text-align:right">Sum</th></tr></thead><tbody id="lab-table"></tbody></table>
+                <div class="gallery" id="lab-gal"></div>
+                <input type="file" id="f-lab" multiple hidden onchange="handleImgs(this, 'lab-gal', 'lab')">
+                <button onclick="document.getElementById('f-lab').click()" style="width:100%; border:1px dashed #cbd5e1; background:none; padding:10px; border-radius:10px; color:#64748b; font-size:11px; margin-top:10px;">📷 Upload Photos</button>
+            </div>
+        </div>
+
+        <div id="step-4" class="step-content">
+            <div class="card">
+                <label style="font-size:11px; font-weight:bold;">Execution Start Date</label>
+                <input type="date" id="i-date-exp" class="table-input" oninput="updateSummary()">
+                <label style="font-size:11px; font-weight:bold;">Estimate Submission Date</label>
+                <input type="date" id="i-date-sub" class="table-input">
+                <label style="font-size:11px; font-weight:bold;">Final Disbursement Date</label>
+                <input type="date" id="i-date-paid" class="table-input" oninput="updateSummary()">
+                <div style="margin-top:10px;">
+                    <label style="font-size: 11px; color:#94a3b8; font-weight: bold;">Monthly Interest Rate (%)</label>
+                    <input type="number" id="i-interest-rate" class="table-input" value="0" oninput="updateSummary()">
+                </div>
+            </div>
+        </div>
+
+        <div id="step-5" class="step-content">
+            <div class="card">
+                <div class="summary-row"><span>Materials</span> <b id="sum-mat">0 K</b></div>
+                <div class="summary-row"><span>Labour</span> <b id="sum-lab">0 K</b></div>
+                <div class="summary-row" style="border:none;"><span>Principal Sum</span> <b id="sum-pri">0 K</b></div>
+                <hr style="border:0; border-top:1px solid #eee;">
+                <div class="summary-row"><span>Interest Duration</span> <b id="sum-dur">1.00 Months</b></div>
+                <div class="summary-row" style="color:var(--danger); border:none;"><span>Interest Total</span> <b id="sum-int">0 K</b></div>
+                <div class="grand-total-box"><b>Grand Total</b><b id="sum-grand-total">0 K</b></div>
+            </div>
+            <div class="card" style="background:#f1f5f9; border:none; padding:12px;">
+                <h4 style="margin:0 0 10px 0; font-size:12px;">Verification</h4>
+                <div style="font-size:11px; display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                    <div>Start: <b id="det-start">-</b></div>
+                    <div>Paid: <b id="det-paid">-</b></div>
+                </div>
+            </div>
+            <button class="btn-action" onclick="saveRecord()">SAVE PROJECT DATA</button>
+        </div>
+    </div>
+
+    <div id="view-hist" class="view">
+        <h3 style="padding:0 15px; font-size: 16px;">History Archives</h3>
+        <div id="full-history-list"></div>
+        
+        <div class="card" style="margin-top:30px; border:1px dashed #cbd5e1;">
+            <h4 style="margin:0 0 10px 0; font-size:14px;">Data Protection</h4>
+            <button class="btn-sec" onclick="exportData()" style="margin-bottom:10px;">📥 Backup to Device</button>
+            <button class="btn-sec" onclick="document.getElementById('import-file').click()">📤 Restore from Backup</button>
+            <input type="file" id="import-file" hidden onchange="importData(this)">
+        </div>
+    </div>
+
+    <nav class="nav-bar">
+        <button class="nav-item active" onclick="showTab('dash', this)"><span>🏠</span>Dash</button>
+        <button class="nav-item" id="nav-new-btn" onclick="startNewEntry(this)"><span>➕</span>New</button>
+        <button class="nav-item" onclick="showTab('hist', this)"><span>📜</span>History</button>
+    </nav>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let map, marker, logs = JSON.parse(localStorage.getItem('ledger_v19_8_fixed')) || [];
+        let matImgs = [], labImgs = [];
+
+        function startNewEntry(el) { clearForm(); showTab('new', el); }
+
+        function clearForm() {
+            document.getElementById('edit-id').value = '';
+            document.getElementById('i-loc-name').value = '';
+            document.getElementById('i-interest-rate').value = '0';
+            document.getElementById('i-date-exp').value = '';
+            document.getElementById('i-date-sub').value = '';
+            document.getElementById('i-date-paid').value = '';
+            document.getElementById('mat-table').innerHTML = '';
+            document.getElementById('lab-table').innerHTML = '';
+            document.getElementById('mat-gal').innerHTML = '';
+            document.getElementById('lab-gal').innerHTML = '';
+            matImgs = []; labImgs = [];
+            updateSummary();
+        }
+
+        function switchStep(s) {
+            document.querySelectorAll('.step-tab, .step-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.step-tab')[s-1].classList.add('active');
+            document.querySelectorAll('.step-content')[s-1].classList.add('active');
+            if(s === 1 && map) setTimeout(() => map.invalidateSize(), 200);
+            updateSummary();
+        }
+
+        function showTab(id, el) {
+            document.querySelectorAll('.view, .nav-item').forEach(v => v.classList.remove('active'));
+            document.getElementById('view-'+id).classList.add('active');
+            if(el) el.classList.add('active');
+            if(id === 'new') { initMap(); switchStep(1); }
+            renderData();
+        }
+
+        function initMap() {
+            if (map) return;
+            map = L.map('map', {zoomControl: false}).setView([21.9162, 95.9560], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            marker = L.marker([21.9162, 95.9560], {draggable: true}).addTo(map);
+            map.on('click', (e) => { marker.setLatLng(e.latlng); updateC(e.latlng); });
+        }
+
+        function updateC(ll) { document.getElementById('i-lat').value = ll.lat.toFixed(6); document.getElementById('i-lng').value = ll.lng.toFixed(6); }
+
+        function addRow(tId, val = {}) {
+            const tr = document.createElement('tr');
+            if (tId === 'mat-table') {
+                tr.innerHTML = `<td><input class="table-input" value="${val.n||''}"></td><td><input type="number" class="table-input qty" oninput="updateSummary()" value="${val.q||''}"></td><td><input type="number" class="table-input rate" oninput="updateSummary()" value="${val.r||''}"></td><td class="row-sum">0</td>`;
+            } else {
+                tr.innerHTML = `<td><input class="table-input" value="${val.w||''}"></td><td><input class="table-input" value="${val.t||''}"></td><td><input type="number" class="table-input qty" oninput="updateSummary()" value="${val.q||''}"></td><td><input type="number" class="table-input rate" oninput="updateSummary()" value="${val.r||''}"></td><td class="row-sum">0</td>`;
+            }
+            document.getElementById(tId).appendChild(tr);
+            updateSummary();
+        }
+
+        function getInterestMultiplier(startDateStr, endDateStr) {
+            if (!startDateStr) return 1;
+            const start = new Date(startDateStr), end = endDateStr ? new Date(endDateStr) : new Date();
+            let months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
+            let anniversary = new Date(start); anniversary.setMonth(anniversary.getMonth() + months);
+            if (anniversary > end) { months--; anniversary = new Date(start); anniversary.setMonth(anniversary.getMonth() + months); }
+            const diffDays = Math.ceil(Math.abs(end - anniversary) / (1000 * 60 * 60 * 24));
+            return (months === 0) ? 1 : (diffDays < 15 ? months + (diffDays/30) : months + 1);
+        }
+
+        function updateSummary() {
+            let mTot = 0, lTot = 0;
+            document.querySelectorAll('#mat-table tr').forEach(tr => {
+                const s = (tr.querySelector('.qty').value || 0) * (tr.querySelector('.rate').value || 0);
+                tr.querySelector('.row-sum').innerText = s.toLocaleString(); mTot += s;
+            });
+            document.querySelectorAll('#lab-table tr').forEach(tr => {
+                const s = (tr.querySelector('.qty').value || 0) * (tr.querySelector('.rate').value || 0);
+                tr.querySelector('.row-sum').innerText = s.toLocaleString(); lTot += s;
+            });
+            const pri = mTot + lTot, rate = parseFloat(document.getElementById('i-interest-rate').value || 0);
+            const dS = document.getElementById('i-date-exp').value, dP = document.getElementById('i-date-paid').value;
+            const mult = getInterestMultiplier(dS, dP), intAmt = pri * (rate / 100) * mult;
+            
+            document.getElementById('sum-mat').innerText = mTot.toLocaleString() + " K";
+            document.getElementById('sum-lab').innerText = lTot.toLocaleString() + " K";
+            document.getElementById('sum-pri').innerText = pri.toLocaleString() + " K";
+            document.getElementById('sum-dur').innerText = mult.toFixed(2) + " Mo";
+            document.getElementById('sum-int').innerText = Math.round(intAmt).toLocaleString() + " K";
+            document.getElementById('sum-grand-total').innerText = Math.round(pri + intAmt).toLocaleString() + " K";
+            document.getElementById('det-start').innerText = dS || "-";
+            document.getElementById('det-paid').innerText = dP || "-";
+        }
+
+        function handleImgs(input, galId, type) {
+            Array.from(input.files).forEach(file => {
+                const r = new FileReader();
+                r.onload = (e) => {
+                    if(type === 'mat') matImgs.push(e.target.result); else labImgs.push(e.target.result);
+                    document.getElementById(galId).innerHTML += `<img src="${e.target.result}" class="g-img">`;
+                };
+                r.readAsDataURL(file);
+            });
+        }
+
+        function saveRecord() {
+            const id = document.getElementById('edit-id').value || Date.now();
+            const mats = [], labs = [];
+            document.querySelectorAll('#mat-table tr').forEach(tr => {
+                mats.push({n: tr.cells[0].querySelector('input').value, q: tr.querySelector('.qty').value, r: tr.querySelector('.rate').value});
+            });
+            document.querySelectorAll('#lab-table tr').forEach(tr => {
+                labs.push({w: tr.cells[0].querySelector('input').value, t: tr.cells[1].querySelector('input').value, q: tr.querySelector('.qty').value, r: tr.querySelector('.rate').value});
+            });
+            const entry = {
+                id, name: document.getElementById('i-loc-name').value,
+                lat: document.getElementById('i-lat').value, lng: document.getElementById('i-lng').value,
+                principal: mats.reduce((a,b)=>a+(b.q*b.r),0) + labs.reduce((a,b)=>a+(b.q*b.r),0),
+                interestRate: parseFloat(document.getElementById('i-interest-rate').value || 0),
+                mats, labs, dExp: document.getElementById('i-date-exp').value,
+                dSub: document.getElementById('i-date-sub').value, dPaid: document.getElementById('i-date-paid').value,
+                mImg: matImgs, lImg: labImgs
+            };
+            const idx = logs.findIndex(l => l.id == id);
+            if(idx > -1) logs[idx] = entry; else logs.push(entry);
+            localStorage.setItem('ledger_v19_8_fixed', JSON.stringify(logs));
+            location.reload();
+        }
+
+        function renderData() {
+            const dList = document.getElementById('dash-list'), hList = document.getElementById('full-history-list');
+            dList.innerHTML = ''; hList.innerHTML = '';
+            let totalP = 0, totalI = 0;
+            logs.forEach(l => {
+                const mult = getInterestMultiplier(l.dExp, l.dPaid);
+                const interest = l.principal * (l.interestRate / 100) * mult;
+                const grand = l.principal + interest;
+                if(!l.dPaid) { totalP += l.principal; totalI += interest; }
+                const html = `
+                    <div class="log-item">
+                        <div class="log-content" onclick="editLog(${l.id})">
+                            <div class="log-info"><b>${l.name||'Site'}</b><span>📅 ${l.dExp || '-'}</span></div>
+                            <div class="log-amt"><b>${Math.round(grand).toLocaleString()} K</b><br>
+                            <span class="status-pill" style="background:${l.dPaid?'#dcfce7':'#fee2e2'}; color:${l.dPaid?'#16a34a':'#ef4444'}">${l.dPaid?'PAID':'PENDING'}</span></div>
+                        </div>
+                        <button class="btn-del-mini" onclick="deleteRecord(${l.id})">🗑️</button>
+                    </div>`;
+                hList.innerHTML += html; if(!l.dPaid) dList.innerHTML += html;
+            });
+            document.getElementById('d-p').innerText = Math.round(totalP).toLocaleString() + " K";
+            document.getElementById('d-i').innerText = Math.round(totalI).toLocaleString() + " K";
+            document.getElementById('d-t').innerText = Math.round(totalP + totalI).toLocaleString() + " K";
+        }
+
+        function deleteRecord(id) {
+            if(confirm('Delete project permanently?')) {
+                logs = logs.filter(l => l.id != id);
+                localStorage.setItem('ledger_v19_8_fixed', JSON.stringify(logs));
+                renderData();
+            }
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(logs));
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", "ledger_backup_" + new Date().toISOString().slice(0,10) + ".json");
+            dlAnchorElem.click();
+        }
+
+        function importData(input) {
+            const reader = new FileReader();
+            reader.onload = function(){
+                const data = JSON.parse(reader.result);
+                if(confirm("Restore " + data.length + " projects? This replaces current data.")){
+                    logs = data;
+                    localStorage.setItem('ledger_v19_8_fixed', JSON.stringify(logs));
+                    location.reload();
+                }
+            };
+            reader.readAsText(input.files[0]);
+        }
+
+        function editLog(id) {
+            const l = logs.find(x => x.id == id);
+            clearForm();
+            document.getElementById('edit-id').value = l.id;
+            document.getElementById('i-loc-name').value = l.name;
+            document.getElementById('i-interest-rate').value = l.interestRate || 0;
+            document.getElementById('i-date-exp').value = l.dExp || '';
+            document.getElementById('i-date-sub').value = l.dSub || '';
+            document.getElementById('i-date-paid').value = l.dPaid || '';
+            if(l.mats) l.mats.forEach(m => addRow('mat-table', m));
+            if(l.labs) l.labs.forEach(lb => addRow('lab-table', lb));
+            matImgs = l.mImg || []; labImgs = l.lImg || [];
+            document.getElementById('mat-gal').innerHTML = matImgs.map(i => `<img src="${i}" class="g-img">`).join('');
+            document.getElementById('lab-gal').innerHTML = labImgs.map(i => `<img src="${i}" class="g-img">`).join('');
+            showTab('new', document.getElementById('nav-new-btn'));
+        }
+
+        async function searchLoc() {
+            const q = document.getElementById('map-q').value;
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${q}`);
+            const data = await res.json();
+            if(data[0]) { const p = [data[0].lat, data[0].lon]; map.setView(p, 16); marker.setLatLng(p); updateC({lat: parseFloat(p[0]), lng: parseFloat(p[1])}); }
+        }
+
+        function getGPS() { navigator.geolocation.getCurrentPosition(p => { const pos = [p.coords.latitude, p.coords.longitude]; map.setView(pos, 17); marker.setLatLng(pos); updateC({lat: pos[0], lng: pos[1]}); }); }
+        renderData();
+    </script>
+</body>
+</html>
